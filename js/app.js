@@ -81,8 +81,9 @@ const isOpen = p => { const c = DATA.ch.findIndex(c => c.p.includes(p)); return 
 const ART = Art.home();
 function home(pre) {
   const rooms = Object.entries(Store.all()).sort((a, b) => b[1].t - a[1].t);
-  app.innerHTML = `<section class="home">${ART}<div class="hero"><h1>سكون</h1><p>بيتان توأمان في الصحراء، بينهما سلك مدفون. اختفى أهلهما في ليلة واحدة.</p><p>لعبة استكشاف وألغاز صعبة لشخصين. كل واحد في بيت، ولا ينفتح باب إلا إذا تكلّمتم.</p></div>
+  app.innerHTML = `<section class="home"><div class="art">${ART}<div class="veil"></div></div><div class="hero"><h1>سكون</h1><p>بيتان توأمان في الصحراء، بينهما سلك مدفون. اختفى أهلهما في ليلة واحدة.</p><p>لعبة استكشاف وألغاز صعبة لشخصين. كل واحد في بيت، ولا ينفتح باب إلا إذا تكلّمتم.</p></div>
   <div class="panel" id="panel"></div></section>`;
+  Gfx.dark(0); const ab = $('.home .art'); Gfx.mount(ab, 'home', w => Art.bakeHome(w)); ab.parentElement.onpointermove = e => Gfx.mouse(e.clientX / innerWidth, e.clientY / innerHeight);
   const panel = $('#panel');
   const start = () => {
     panel.innerHTML = `<div class="row"><button class="primary" id="new">غرفة جديدة</button><button id="joinb">عندي رمز غرفة</button><button id="imp">عندي رمز حفظ</button></div>
@@ -146,26 +147,26 @@ function goRoom(i) {
   if (i > firstOpen() || !ROOMS[i]) { Sound.fx('bad'); return toast('الباب مقفل. لم تُحلّ ألغاز الغرفة التي قبله بعد.'); }
   openDrawer(''); view = { ch: i, p: null }; Sound.fx('door'); Net.event('at', i); renderChapter(); scrollTo(0, 0);
 }
-function exits(i) { // أبواب الغرفة حسب مكانها في البيت
+const exitsOf = i => { // أبواب الغرفة حسب مكانها في البيت
   const [x, y] = MAP[i], at = (a, b) => MAP.findIndex(m => m[0] === a && m[1] === b);
-  return [['l', at(x - 1, y)], ['r', at(x + 1, y)], ['u', at(x, y - 1)], ['d', at(x, y + 1)]].filter(e => e[1] >= 0).map(([k, n]) => {
-    const ok = n <= firstOpen(), t = ok ? ROOMS[n].n : 'مقفل', c = ok ? 'exit' : 'exit locked';
-    const g = { l: `<path d="M18 640V236l84 46v250z" class="frm"/><path d="M28 618V254l66 36v236z" class="lf"/><text x="62" y="420">${t}</text>`, r: `<path d="M1182 640V236l-84 46v250z" class="frm"/><path d="M1172 618V254l-66 36v236z" class="lf"/><text x="1138" y="420">${t}</text>`,
-      u: `<path d="M520 0h160v54h-160z" class="frm"/><path d="M552 0v54M648 0v54M552 14h96M552 32h96M552 48h96" class="rg"/><text x="740" y="36">▲ ${t}</text>`, d: `<path d="M500 675l16 -42h168l16 42z" class="frm"/><path d="M522 672l10 -32h136l10 32z" class="lf"/><text x="600" y="664">▼ ${t}</text>` }[k];
-    return `<g class="${c}" data-go="${n}" tabindex="0" role="button" aria-label="باب إلى ${t}">${g}</g>`;
-  }).join('');
-}
+  return [['l', at(x - 1, y)], ['r', at(x + 1, y)], ['u', at(x, y - 1)], ['d', at(x, y + 1)]].filter(e => e[1] >= 0).map(([k, n]) => [k, n <= firstOpen(), n]);
+};
+const exits = (ex, sh) => ex.map(([k, ok, n], i) => { const t = ok ? ROOMS[n].n : 'مقفل'; return `<g class="exit${ok ? '' : ' locked'}" data-go="${n}" data-h="${20 + i}" tabindex="0" role="button" aria-label="باب إلى ${t}"><g class="ar">${Art.exit(k, ok, sh)}</g>${Art.exitLabel(k, t, sh)}</g>`; }).join('');
 const hot = (t, i, g) => {
   if (!t.p && !t.n) return g; const n = t.p ? DATA.p[t.p].title : t.n;
-  return `<g class="hot${t.p && S.solved[t.p] ? ' done' : ''}${t.m && !S.mem[role + view.ch] ? ' secret' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${n}"><title>${t.m ? '' : t.p && !S.seen[role + ':' + t.p] ? 'تفحّص' : n}</title>${g}</g>`;
+  return `<g class="hot${t.p && S.solved[t.p] ? ' done' : ''}${t.m && !S.mem[role + view.ch] ? ' secret' : ''}" data-i="${i}" data-h="${i + 1}" tabindex="0" role="button" aria-label="${n}"><title>${t.m ? '' : t.p && !S.seen[role + ':' + t.p] ? 'تفحّص' : n}</title>${g}</g>`;
 };
 function renderChapter() {
   const i = view.ch, c = DATA.ch[i], sc = ROOMS[i][role], m = $('#main'); if (!m) return; Sound.stopVoice(); Sound.stopMorse(); refresh = []; document.body.classList.remove('open');
   const want = view.p; view.p = null; const all = i === DATA.ch.length - 1 && chDone(i);
-  m.innerHTML = `<div class="chead"><p>${ROLE[role].r} — الفصل ${ORD[i]}: ${c.t}</p><h1>${ROOMS[i].n}</h1></div>
-  ${all ? '<div id="end"></div>' : ''}<div class="scenebox"><div class="scene house-${role} r${i}"><svg viewBox="0 0 1200 675" aria-label="${ROOMS[i].n}">${Art.scene(sc, hot)}${exits(i)}</svg><div class="dark"></div></div></div><p id="say" aria-live="polite"></p>
-  <div class="tabs"></div><div class="intro"><p>${c.s}</p>${c.vr === role ? '<div id="cv"></div>' : '<p class="muted">في هذه الغرفة شريط عند زميلك. اطلب منه أن يحكي لك ما فيه.</p>'}</div><div id="over" hidden><article id="pz"></article></div>`;
-  if (c.vr === role) voiceBox($('#cv'), c.v); if (all) ending($('#end'));
+  const ex = exitsOf(i), w = $('#wait'), card = all ? '<div id="end"></div>' : `<p class="lead">${c.s}</p>${c.vr === role ? '<div id="cv"></div>' : '<p class="muted">في هذه الغرفة شريط عند زميلك. اطلب منه أن يحكي لك ما فيه.</p>'}`;
+  m.innerHTML = `<div class="scenebox"><div class="scene house-${role}" style="${Art.wallVars(role, i)}"><svg viewBox="0 0 1200 675" aria-label="${ROOMS[i].n}"><g class="art">${Art.scene(sc, hot, i)}</g>${exits(ex, sc.sh)}</svg><div class="dark"></div><div class="veil"></div></div></div>
+  <div class="hud"><div class="where"><h1>${ROOMS[i].n}</h1><p>${ROLE[role].r} · الفصل ${ORD[i]} · ${c.t}</p></div><p id="say" aria-live="polite"></p><div class="side"><div class="tabs"></div></div></div>
+  <div id="card" hidden><div class="ct"><p class="kick">${ROLE[role].r} · الفصل ${ORD[i]}</p><h2>${ROOMS[i].n}</h2><p class="sub">${c.t}</p><i class="orn"></i>${card}<button class="primary" id="cin">ادخل الغرفة</button></div></div><div id="over" hidden><article id="pz"></article></div>`;
+  if (!all && c.vr === role) voiceBox($('#cv'), c.v); if (all) ending($('#end'));
+  const cd = $('#card'), key = 'sukoon:card:' + room + role + i, openCard = v => { cd.hidden = !v; if (!v) { Sound.stopVoice(); try { localStorage.setItem(key, 1); } catch {} } }; $('#cin').onclick = () => openCard(false);
+  const wh = $('.where'); wh.tabIndex = 0; wh.setAttribute('role', 'button'); wh.setAttribute('aria-label', 'قصة الغرفة'); wh.onclick = () => openCard(true); wh.onkeydown = e => { if (e.key === 'Enter') openCard(true); };
+  let seen = 0; try { seen = localStorage.getItem(key); } catch {} openCard(!want && (all || !seen)); if (!seen && cd.hidden) try { localStorage.setItem(key, 1); } catch {}
   const box = $('.scene'), act = e => {
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest('[data-i],[data-go]'); if (!g) return; e.preventDefault();
     if (g.dataset.go) return goRoom(+g.dataset.go); const t = sc.it[+g.dataset.i]; Sound.fx('click');
@@ -174,15 +175,16 @@ function renderChapter() {
     say(t.t, t.n, t.m);
   };
   box.onclick = act; box.onkeydown = act;
-  box.onpointermove = e => { const r = box.getBoundingClientRect(); box.style.setProperty('--mx', e.clientX - r.left + 'px'); box.style.setProperty('--my', e.clientY - r.top + 'px'); };
+  const hov = e => Gfx.hover(+(e.target.closest?.('[data-h]')?.dataset.h || 0)); box.onpointerover = hov; box.onfocusin = hov; box.onpointerleave = box.onfocusout = () => Gfx.hover(0);
+  box.onpointerdown = box.onpointermove = e => { const r = box.getBoundingClientRect(); Gfx.mouse((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); box.style.setProperty('--mx', e.clientX - r.left + 'px'); box.style.setProperty('--my', e.clientY - r.top + 'px'); };
   const sb = $('.scenebox'); sb.scrollLeft = (sb.scrollWidth - sb.clientWidth) / 2 * (getComputedStyle(sb).direction === 'rtl' ? -1 : 1);
-  say('ابحث في الغرفة. اضغط على أي شيء تشكّ فيه.'); drawTabs(); drawDark(); if (want && isOpen(want)) openPz(want);
+  say('ابحث في الغرفة. اضغط على أي شيء تشكّ فيه.'); Gfx.mount(box, role + i + ex.map(e => +e[1]).join(''), w => Art.bake(sc, role, i, ex, w)).then(ok => { if (!ok && box.isConnected) box.classList.add('flat'); }); drawTabs(); drawDark(); if (want && isOpen(want)) openPz(want);
 }
 function say(t, n, m) { const s = $('#say'); s.textContent = ''; if (n) { const b = document.createElement('b'); b.textContent = n + ': '; s.append(b); } s.append(t); s.className = m ? 'mem' : ''; }
-function drawDark() { const d = $('.dark'); if (d) d.className = 'dark' + (view.ch === 0 && !S.solved.p1 ? ' on deep' : view.ch === 5 || view.ch === 11 ? ' on' : ''); }
+function drawDark() { const d = $('.dark'); if (!d) return; const k = view.ch === 0 && !S.solved.p1 ? 2 : view.ch === 5 || view.ch === 11 ? 1 : 0; d.className = 'dark' + ['', ' on', ' on deep'][k]; Gfx.dark([0, .6, 1][k]); }
 function openPz(p) { view.p = p; if (!S.seen[role + ':' + p]) { S.seen[role + ':' + p] = 1; setTimeout(commit, 0); } const o = $('#over'); o.hidden = false; o.scrollTop = 0; document.body.classList.add('open'); renderPuzzle(); }
 function closePz() { Sound.stopVoice(); Sound.stopMorse(); view.p = null; refresh = []; $('#pz').innerHTML = ''; $('#over').hidden = true; document.body.classList.remove('open'); if (chDone(view.ch) && $('.scene [data-go="' + (view.ch + 1) + '"].locked')) renderChapter(); else update(); }
-addEventListener('keydown', e => { if (e.key === 'Escape' && room && view.p) closePz(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && room) { if (view.p) closePz(); else $('#cin')?.click(); } });
 function drawTabs() {
   const t = $('.tabs'); if (!t) return; const ps = DATA.ch[view.ch].p, key = ps.map(p => [!!S.solved[p], S.seen[role + ':' + p], isOpen(p)]).join() + view.ch; if (t.dataset.k === key) return; t.dataset.k = key; t.innerHTML = '';
   ps.forEach(p => { const f = S.seen[role + ':' + p] || S.solved[p], b = document.createElement('button'); b.type = 'button'; b.className = S.solved[p] ? 'done' : ''; b.disabled = !f || !isOpen(p); b.textContent = S.solved[p] ? '✓ ' + DATA.p[p].title : f ? DATA.p[p].title : 'غرض لم تجده بعد'; b.onclick = () => openPz(p); t.append(b); });
