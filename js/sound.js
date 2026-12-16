@@ -27,6 +27,8 @@ const Sound = (() => {
     click: () => tone(900, 0, 0.03, 0.05, 'square'),
     ok: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.11, 0.35, 0.08)),
     bad: () => { tone(110, 0, 0.3, 0.16, 'sawtooth'); tone(104, 0.02, 0.35, 0.12, 'sawtooth'); },
+    knock: () => [0, .28].forEach(t => { tone(78, t, .13, .5, 'triangle'); tone(150, t, .05, .25, 'square'); }),
+    door: () => { for (let i = 0; i < 9; i++) tone(150 + i * 13 + (i % 2) * 22, i * .055, .06, .035, 'sawtooth'); tone(70, .55, .12, .3, 'triangle'); },
     msg: () => { tone(1250, 0, 0.06, 0.05); tone(1650, 0.08, 0.06, 0.05); }
   };
   function stopMorse() { morse.forEach(o => { try { o.stop(); } catch {} }); morse = []; }
